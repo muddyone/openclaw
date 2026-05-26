@@ -126,6 +126,7 @@ vi.mock("../../utils/message-channel.js", () => ({
   isMarkdownCapableMessageChannel: () => true,
   resolveMessageChannel: () => "whatsapp",
   isInternalMessageChannel: (value: unknown) => state.isInternalMessageChannelMock(value),
+  shouldSurfaceChannelToControlUi: (value: unknown) => state.isInternalMessageChannelMock(value),
 }));
 
 vi.mock("../heartbeat.js", () => ({

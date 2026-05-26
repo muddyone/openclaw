@@ -15,7 +15,7 @@ import { logVerbose } from "../../globals.js";
 import { registerAgentRunContext } from "../../infra/agent-events.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { defaultRuntime } from "../../runtime.js";
-import { isInternalMessageChannel } from "../../utils/message-channel.js";
+import { shouldSurfaceChannelToControlUi } from "../../utils/message-channel.js";
 import type { GetReplyOptions, ReplyPayload } from "../types.js";
 import { runPreflightCompactionIfNeeded } from "./agent-runner-memory.js";
 import {
@@ -234,7 +234,7 @@ export function createFollowupRunner(params: {
         upstreamAbortSignal: queued.abortSignal ?? opts?.abortSignal,
       });
       const runId = crypto.randomUUID();
-      const shouldSurfaceToControlUi = isInternalMessageChannel(
+      const shouldSurfaceToControlUi = shouldSurfaceChannelToControlUi(
         resolveOriginMessageProvider({
           originatingChannel: queued.originatingChannel,
           provider: run.messageProvider,

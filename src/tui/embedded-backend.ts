@@ -65,6 +65,11 @@ type LocalRunState = {
   question?: string;
   finalSent: boolean;
   registered: boolean;
+  // True for runs the TUI did not start (e.g. inbound voice-channel turns).
+  // We track them only to render their event stream into a session the TUI
+  // is displaying; they are not abortable from here, and we delete them on
+  // lifecycle end/error since there is no runTurn finally to clean up.
+  foreign?: boolean;
 };
 
 const LIFECYCLE_ERROR_RETRY_GRACE_MS = 15_000;
@@ -354,10 +359,27 @@ export class EmbeddedTuiBackend implements TuiBackend {
 
   private abortSessionRuns(sessionKey: string) {
     for (const run of this.runs.values()) {
-      if (run.sessionKey === sessionKey && !run.isBtw) {
+      if (run.sessionKey === sessionKey && !run.isBtw && !run.foreign) {
         run.controller.abort();
       }
     }
+  }
+
+  private adoptForeignRun(evt: AgentEventPayload): LocalRunState | undefined {
+    if (!evt.sessionKey) {
+      return undefined;
+    }
+    const run: LocalRunState = {
+      sessionKey: evt.sessionKey,
+      controller: new AbortController(),
+      buffer: "",
+      isBtw: false,
+      finalSent: false,
+      registered: false,
+      foreign: true,
+    };
+    this.runs.set(evt.runId, run);
+    return run;
   }
 
   private nextSeq() {
@@ -394,6 +416,9 @@ export class EmbeddedTuiBackend implements TuiBackend {
     const timer = setTimeout(() => {
       this.pendingLifecycleErrors.delete(runId);
       this.emitChatError(runId, run, errorMessage);
+      if (run.foreign) {
+        this.runs.delete(runId);
+      }
     }, LIFECYCLE_ERROR_RETRY_GRACE_MS);
     timer.unref?.();
     this.pendingLifecycleErrors.set(runId, timer);
@@ -507,7 +532,7 @@ export class EmbeddedTuiBackend implements TuiBackend {
   }
 
   private async handleAgentEvent(evt: AgentEventPayload) {
-    const run = this.runs.get(evt.runId);
+    const run = this.runs.get(evt.runId) ?? this.adoptForeignRun(evt);
     if (!run) {
       return;
     }
@@ -556,12 +581,15 @@ export class EmbeddedTuiBackend implements TuiBackend {
     if (phase === "end") {
       if (aborted) {
         this.emitChatAborted(evt.runId, run);
-        return;
-      }
-      if (!run.isBtw) {
+      } else if (!run.isBtw) {
         const stopReason =
           typeof evt.data?.stopReason === "string" ? evt.data.stopReason : undefined;
         this.emitChatFinal(evt.runId, run, stopReason);
+      }
+      // Foreign runs (e.g. voice-channel inbound) have no runTurn finally
+      // block to clean them up, so retire them here on lifecycle terminal.
+      if (run.foreign) {
+        this.runs.delete(evt.runId);
       }
       return;
     }
@@ -569,6 +597,9 @@ export class EmbeddedTuiBackend implements TuiBackend {
     if (phase === "error") {
       if (aborted) {
         this.emitChatAborted(evt.runId, run);
+        if (run.foreign) {
+          this.runs.delete(evt.runId);
+        }
         return;
       }
       const errorMessage = typeof evt.data?.error === "string" ? evt.data.error : undefined;

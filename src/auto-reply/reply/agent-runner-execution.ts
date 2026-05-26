@@ -62,7 +62,7 @@ import {
   isMarkdownCapableMessageChannel,
   resolveMessageChannel,
 } from "../../utils/message-channel.js";
-import { isInternalMessageChannel } from "../../utils/message-channel.js";
+import { shouldSurfaceChannelToControlUi } from "../../utils/message-channel.js";
 import { stripHeartbeatToken } from "../heartbeat.js";
 import { markReplyPayloadForSourceSuppressionDelivery } from "../reply-payload.js";
 import type { TemplateContext } from "../templating.js";
@@ -1249,7 +1249,7 @@ export async function runAgentTurnWithFallback(params: {
       logVerbose(`compaction hook notice delivery failed (non-fatal): ${String(err)}`);
     }
   };
-  const shouldSurfaceToControlUi = isInternalMessageChannel(
+  const shouldSurfaceToControlUi = shouldSurfaceChannelToControlUi(
     params.followupRun.run.messageProvider ??
       params.sessionCtx.Surface ??
       params.sessionCtx.Provider,

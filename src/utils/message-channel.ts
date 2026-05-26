@@ -57,6 +57,20 @@ export function isInternalMessageChannel(raw?: string | null): raw is InternalMe
   return normalizeMessageChannel(raw) === INTERNAL_MESSAGE_CHANNEL;
 }
 
+// Channels whose runs should stream live to Control UI / TUI subscribers.
+// Includes the internal webchat channel plus user-facing channel plugins
+// (voice) whose turns happen in the same session-key as the operator's
+// active surface. External messaging channels (whatsapp, telegram, ...)
+// stay off this list so their turns don't bleed into a TUI watching a
+// different session.
+export function shouldSurfaceChannelToControlUi(raw?: string | null): boolean {
+  const channel = normalizeMessageChannel(raw);
+  if (!channel) {
+    return false;
+  }
+  return channel === INTERNAL_MESSAGE_CHANNEL || channel === "voice";
+}
+
 export function isWebchatClient(client?: GatewayClientInfoLike | null): boolean {
   const mode = normalizeGatewayClientMode(client?.mode);
   if (mode === GATEWAY_CLIENT_MODES.WEBCHAT) {
